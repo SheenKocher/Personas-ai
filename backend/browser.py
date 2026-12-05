@@ -152,20 +152,20 @@ class BrowserSession:
     async def take_screenshot(self) -> bytes:
         """Capture screenshot as PNG bytes via CDP."""
         try:
-            capture = await self.cdp.send("Page.captureScreenshot", {
+            screenshot_response = await self.cdp.send("Page.captureScreenshot", {
                 "format": "png",
                 "captureBeyondViewport": False,
             })
-            return base64.b64decode(capture["data"])
+            return base64.b64decode(screenshot_response["data"])
         except Exception as e:
             raise BrowserUpstreamError(f"Screenshot failed: {e}") from e
 
     async def get_ax_tree(self) -> dict:
         """Get accessibility tree via CDP."""
         try:
-            ax_result = await self.cdp.send("Accessibility.getFullAXTree")
-            nodes = ax_result.get("nodes", [])
-            meaningful = [
+            ax_response = await self.cdp.send("Accessibility.getFullAXTree")
+            nodes = ax_response.get("nodes", [])
+            filtered_nodes = [
                 {
                     "role": n.get("role", {}).get("value", ""),
                     "name": n.get("name", {}).get("value", ""),
@@ -173,7 +173,7 @@ class BrowserSession:
                 for n in nodes[:500]
                 if n.get("role", {}).get("value") not in ("none", "generic", "InlineTextBox", "StaticText", "")
             ]
-            return {"node_count": len(nodes), "nodes": meaningful}
+            return {"node_count": len(nodes), "nodes": filtered_nodes}
         except Exception as e:
             logger.warning("AX tree extraction failed: %s", e)
             return {"node_count": 0, "nodes": [], "error": str(e)}
@@ -186,7 +186,7 @@ class BrowserSession:
         title = await self.page.title()
 
         # Snapshot and reset error buffers
-        errors = {
+        collected_errors = {
             "console_errors": list(self.console_errors),
             "page_errors": list(self.page_errors),
             "failed_requests": list(self.failed_requests),
@@ -200,7 +200,7 @@ class BrowserSession:
             "ax_tree": ax_tree,
             "current_url": current_url,
             "title": title,
-            **errors,
+            **collected_errors,
         }
 
     # --- Action Execution ---
@@ -226,8 +226,8 @@ class BrowserSession:
             elif action_type == "scroll":
                 direction = action.get("direction", "down")
                 amount = action.get("amount", 500)
-                delta = amount if direction == "down" else -amount
-                await self.page.evaluate(f"window.scrollBy(0, {delta})")
+                scroll_offset = amount if direction == "down" else -amount
+                await self.page.evaluate(f"window.scrollBy(0, {scroll_offset})")
                 await self.page.wait_for_timeout(500)
 
             elif action_type == "navigate":
