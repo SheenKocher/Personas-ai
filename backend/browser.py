@@ -45,9 +45,9 @@ class BrowserSession:
     """
 
     def __init__(self):
-        self.browserbase_client = None
-        self.browserbase_session = None
-        self.playwright = None
+        self.browserbase_client_6 = None
+        self.browserbase_session_7 = None
+        self.playwright_8 = None
         self.browser = None
         self.context = None
         self.page = None
@@ -67,18 +67,18 @@ class BrowserSession:
     async def start(self):
         """Create Browserbase session and connect via CDP."""
         try:
-            self.browserbase_client = Browserbase(api_key=os.environ["BROWSERBASE_API_KEY"])
-            self.browserbase_session = await asyncio.to_thread(
-                self.browserbase_client.sessions.create,
+            self.browserbase_client_6 = Browserbase(api_key=os.environ["BROWSERBASE_API_KEY"])
+            self.browserbase_session_7 = await asyncio.to_thread(
+                self.browserbase_client_6.sessions.create,
                 project_id=os.environ["BROWSERBASE_PROJECT_ID"],
             )
-            logger.info("Browserbase session created: %s", self.browserbase_session.id)
+            logger.info("Browserbase session created: %s", self.browserbase_session_7.id)
         except Exception as e:
             raise BrowserUpstreamError(f"Failed to create Browserbase session: {e}") from e
 
         try:
-            self.playwright = await async_playwright().start()
-            self.browser = await self.playwright.chromium.connect_over_cdp(self.browserbase_session.connect_url)
+            self.playwright_8 = await async_playwright().start()
+            self.browser = await self.playwright_8.chromium.connect_over_cdp(self.browserbase_session_7.connect_url)
             self.context = self.browser.contexts[0]
             self.page = self.context.pages[0] if self.context.pages else await self.context.new_page()
             self.cdp = await self.context.new_cdp_session(self.page)
@@ -116,24 +116,24 @@ class BrowserSession:
                 logger.warning("browser.close() error: %s", e)
             self.browser = None
 
-        if self.playwright:
+        if self.playwright_8:
             try:
-                await self.playwright.stop()
+                await self.playwright_8.stop()
             except Exception as e:
                 logger.warning("playwright cleanup error: %s", e)
-            self.playwright = None
+            self.playwright_8 = None
 
-        if self.browserbase_client and self.browserbase_session:
+        if self.browserbase_client_6 and self.browserbase_session_7:
             try:
                 await asyncio.to_thread(
-                    self.browserbase_client.sessions.update,
-                    self.browserbase_session.id,
+                    self.browserbase_client_6.sessions.update,
+                    self.browserbase_session_7.id,
                     status="REQUEST_RELEASE",
                 )
-                logger.info("Browserbase session released: %s", self.browserbase_session.id)
+                logger.info("Browserbase session released: %s", self.browserbase_session_7.id)
             except Exception as e:
                 logger.warning("Session release error: %s", e)
-            self.browserbase_session = None
+            self.browserbase_session_7 = None
 
         self._started = False
 
@@ -152,20 +152,20 @@ class BrowserSession:
     async def take_screenshot(self) -> bytes:
         """Capture screenshot as PNG bytes via CDP."""
         try:
-            screenshot_response = await self.cdp.send("Page.captureScreenshot", {
+            screenshot_response_1 = await self.cdp.send("Page.captureScreenshot", {
                 "format": "png",
                 "captureBeyondViewport": False,
             })
-            return base64.b64decode(screenshot_response["data"])
+            return base64.b64decode(screenshot_response_1["data"])
         except Exception as e:
             raise BrowserUpstreamError(f"Screenshot failed: {e}") from e
 
     async def get_ax_tree(self) -> dict:
         """Get accessibility tree via CDP."""
         try:
-            ax_response = await self.cdp.send("Accessibility.getFullAXTree")
-            nodes = ax_response.get("nodes", [])
-            filtered_nodes = [
+            ax_response_2 = await self.cdp.send("Accessibility.getFullAXTree")
+            nodes = ax_response_2.get("nodes", [])
+            filtered_nodes_3 = [
                 {
                     "role": n.get("role", {}).get("value", ""),
                     "name": n.get("name", {}).get("value", ""),
@@ -173,7 +173,7 @@ class BrowserSession:
                 for n in nodes[:500]
                 if n.get("role", {}).get("value") not in ("none", "generic", "InlineTextBox", "StaticText", "")
             ]
-            return {"node_count": len(nodes), "nodes": filtered_nodes}
+            return {"node_count": len(nodes), "nodes": filtered_nodes_3}
         except Exception as e:
             logger.warning("AX tree extraction failed: %s", e)
             return {"node_count": 0, "nodes": [], "error": str(e)}
@@ -186,7 +186,7 @@ class BrowserSession:
         title = await self.page.title()
 
         # Snapshot and reset error buffers
-        collected_errors = {
+        collected_errors_4 = {
             "console_errors": list(self.console_errors),
             "page_errors": list(self.page_errors),
             "failed_requests": list(self.failed_requests),
@@ -200,7 +200,7 @@ class BrowserSession:
             "ax_tree": ax_tree,
             "current_url": current_url,
             "title": title,
-            **collected_errors,
+            **collected_errors_4,
         }
 
     # --- Action Execution ---
@@ -226,8 +226,8 @@ class BrowserSession:
             elif action_type == "scroll":
                 direction = action.get("direction", "down")
                 amount = action.get("amount", 500)
-                scroll_offset = amount if direction == "down" else -amount
-                await self.page.evaluate(f"window.scrollBy(0, {scroll_offset})")
+                scroll_offset_5 = amount if direction == "down" else -amount
+                await self.page.evaluate(f"window.scrollBy(0, {scroll_offset_5})")
                 await self.page.wait_for_timeout(500)
 
             elif action_type == "navigate":
