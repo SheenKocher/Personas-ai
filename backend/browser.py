@@ -45,9 +45,9 @@ class BrowserSession:
     """
 
     def __init__(self):
-        self.bb_client = None
-        self.bb_session = None
-        self.pw = None
+        self.browserbase_client = None
+        self.browserbase_session = None
+        self.playwright = None
         self.browser = None
         self.context = None
         self.page = None
@@ -67,18 +67,18 @@ class BrowserSession:
     async def start(self):
         """Create Browserbase session and connect via CDP."""
         try:
-            self.bb_client = Browserbase(api_key=os.environ["BROWSERBASE_API_KEY"])
-            self.bb_session = await asyncio.to_thread(
-                self.bb_client.sessions.create,
+            self.browserbase_client = Browserbase(api_key=os.environ["BROWSERBASE_API_KEY"])
+            self.browserbase_session = await asyncio.to_thread(
+                self.browserbase_client.sessions.create,
                 project_id=os.environ["BROWSERBASE_PROJECT_ID"],
             )
-            logger.info("Browserbase session created: %s", self.bb_session.id)
+            logger.info("Browserbase session created: %s", self.browserbase_session.id)
         except Exception as e:
             raise BrowserUpstreamError(f"Failed to create Browserbase session: {e}") from e
 
         try:
-            self.pw = await async_playwright().start()
-            self.browser = await self.pw.chromium.connect_over_cdp(self.bb_session.connect_url)
+            self.playwright = await async_playwright().start()
+            self.browser = await self.playwright.chromium.connect_over_cdp(self.browserbase_session.connect_url)
             self.context = self.browser.contexts[0]
             self.page = self.context.pages[0] if self.context.pages else await self.context.new_page()
             self.cdp = await self.context.new_cdp_session(self.page)
@@ -116,24 +116,24 @@ class BrowserSession:
                 logger.warning("browser.close() error: %s", e)
             self.browser = None
 
-        if self.pw:
+        if self.playwright:
             try:
-                await self.pw.stop()
+                await self.playwright.stop()
             except Exception as e:
                 logger.warning("playwright cleanup error: %s", e)
-            self.pw = None
+            self.playwright = None
 
-        if self.bb_client and self.bb_session:
+        if self.browserbase_client and self.browserbase_session:
             try:
                 await asyncio.to_thread(
-                    self.bb_client.sessions.update,
-                    self.bb_session.id,
+                    self.browserbase_client.sessions.update,
+                    self.browserbase_session.id,
                     status="REQUEST_RELEASE",
                 )
-                logger.info("Browserbase session released: %s", self.bb_session.id)
+                logger.info("Browserbase session released: %s", self.browserbase_session.id)
             except Exception as e:
                 logger.warning("Session release error: %s", e)
-            self.bb_session = None
+            self.browserbase_session = None
 
         self._started = False
 

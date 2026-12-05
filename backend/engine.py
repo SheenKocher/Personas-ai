@@ -196,7 +196,7 @@ async def run_persona_engine(
     ).with_model("openai", "gpt-5")
 
     async with BrowserSession() as browser:
-        session_id = browser.bb_session.id if browser.bb_session else None
+        session_id = browser.browserbase_session.id if browser.browserbase_session else None
 
         # Update run with session id
         await db.runs.update_one(
